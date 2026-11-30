@@ -250,6 +250,9 @@ body.locked { position: fixed; left: 0; right: 0; overflow: hidden; }
 .links span { display: block; font-size: 13px; color: var(--muted); margin-top: 1px; overflow-wrap: anywhere; }
 .links svg { width: 16px; height: 16px; color: var(--muted); }
 .links a:hover b { color: var(--brass-ink); }
+.keep { display: block; width: 100%; margin: 26px 0 0; padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 15px; }
+.keep.undo { color: var(--muted); }
+.keepnote { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .del { display: block; margin: 26px 0 40px; background: none; border: 0; padding: 6px 0; color: var(--bad); font-weight: 600; font-size: 14px; }
 .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 420px) {
@@ -726,6 +729,7 @@ function openReport(key) {
   var fails = (L.checks || []).filter(function (c) { return c.kind === 'must' && c.status === 'fail'; }).map(function (c) { return c.name.toLowerCase() + ' (' + c.detail + ')'; });
   var vText = L.gold ? '<b>Gold mine.</b> Passes every one of your must-haves and scores ' + L.score + ' out of 100. Call your realtor today.'
     : { ok: '<b>Passes every must-have.</b> Worth a call to your realtor.', info: '<b>Contender.</b> Nothing rules it out. Still confirming ' + esc(unk.join(', ') || 'a few details') + '. The full listing will show it.', fail: '<b>Ruled out.</b> Misses ' + esc(fails.join(', ') || 'a must-have') + '.' }[L.verdict];
+  if (L.keptBack) vText = '<b>Put back in by hand.</b> The app would rule it out (' + esc(fails.join(', ') || 'a must-have') + '), but you said that was a mistake, so it stays a contender.';
   var listingUrl = L.url || ('https://www.google.com/search?q=' + encodeURIComponent((L.mls ? L.mls + ' ' : '') + (L.address || '') + ' realtor.ca'));
   var R = L.research || {};
   var musts = (L.checks || []).filter(function (c) { return c.kind === 'must'; }), nices = (L.checks || []).filter(function (c) { return c.kind === 'nice'; });
@@ -788,11 +792,14 @@ function openReport(key) {
         '<a href="' + mapUrl + '" target="_blank" rel="noopener"><div><b>Satellite view</b><span>The shoreline, dock and neighbours</span></div>' + ICON.chev + '</a>' +
         (/haliburton|minden|dysart|highlands east|algonquin highlands/i.test((L.town || '') + ' ' + (L.address || '')) || /Haliburton/.test(L.lotSrc || '') ? '<a href="https://gis.haliburtoncounty.ca/" target="_blank" rel="noopener"><div><b>Haliburton County lot lines</b><span>The county map the frontage was measured from</span></div>' + ICON.chev + '</a>' : '') +
       '</div></section>' +
+      (L.verdict === 'fail' ? '<button class="keep" id="keepBtn" type="button">Put back in</button><p class="keepnote">Ruled out by mistake? This moves it back to Contenders and keeps it there.</p>'
+        : L.keep ? '<button class="keep undo" id="keepBtn" type="button">Undo put back in</button>' : '') +
       '<button class="del" id="delBtn" type="button">Remove this listing</button>' +
     '</div>';
   $('sheet').classList.add('open'); $('sheet').scrollTop = 0; lockBody();
   $('closeBtn').onclick = closeReport;
   $('digJump').onclick = function (e) { e.preventDefault(); $('dig').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  if ($('keepBtn')) $('keepBtn').onclick = function () { var b = $('keepBtn'), on = !L.keep; b.disabled = true; b.textContent = on ? 'Putting back in…' : 'Undoing…'; google.script.run.withSuccessHandler(function (d) { DATA = d; render(); openReport(key); }).withFailureHandler(function (err) { b.disabled = false; b.textContent = 'Try again'; }).keepListing(key, on); };
   $('delBtn').onclick = function () { $('delBtn').textContent = 'Removing…'; google.script.run.withSuccessHandler(function (d) { DATA = d; closeReport(); render(); }).removeListing(key); };
   var fill = function (src) { var h = $('heroImg'); if (h) h.innerHTML = '<img alt="Satellite view of the property" src="' + src + '">'; };
   if (L.photo) { var hh = $('heroImg'); if (hh) hh.innerHTML = '<img alt="Listing photo" referrerpolicy="no-referrer" src="' + esc(photoUrl(L.photo)) + '">'; }
