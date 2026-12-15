@@ -841,7 +841,11 @@ $('addBtn').onclick = function () {
   var text = $('pasteBox').value.trim();
   if (text.length < 20) { $('addMsg').textContent = 'Paste the listing details first.'; return; }
   $('addMsg').textContent = 'Checking. Looking up drive times, the lake and wetlands takes about 20 seconds.';
-  google.script.run.withSuccessHandler(function (d) { DATA = d; $('pasteBox').value = ''; $('addMsg').textContent = 'Checked. It\'s in your listings.'; render(); })
+  google.script.run.withSuccessHandler(function (d) { DATA = d; $('pasteBox').value = ''; render();
+      // Hand-added listings can't be read from realtor.ca by the app, so say what's missing and how to fill it.
+      var L = (d.listings || []).filter(function (x) { return x.source === 'pasted'; }).sort(function (x, y) { return String(y.updated || y.receivedAt || '').localeCompare(String(x.updated || x.receivedAt || '')); })[0];
+      var miss = L ? [['price', 'price'], ['photo', 'photo'], ['front', 'frontage'], ['depth', 'lot depth'], ['waterSupply', 'water supply'], ['heating', 'heating'], ['foundation', 'foundation']].filter(function (k) { return !L[k[0]]; }).map(function (k) { return k[1]; }) : [];
+      $('addMsg').textContent = miss.length ? 'Added, but the text was missing: ' + miss.join(', ') + '. Open the listing on realtor.ca and tap the Send to Cottage Finder button to fill these in. Claude also fills them at the next 7:10, 12:10 or 10:10 check.' : 'Checked. It\'s in your listings.'; })
     .withFailureHandler(function (err) { $('addMsg').textContent = err.message; }).addListingText(text);
 };
 $('copyBm').onclick = function () {
