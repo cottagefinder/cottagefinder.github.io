@@ -108,8 +108,8 @@ a { color: inherit; }
 .place { color: var(--muted); font-size: 14px; margin-top: 2px; }
 .price { font-size: 17px; font-weight: 600; margin-top: 10px; letter-spacing: -.005em; }
 .price small { font-weight: 500; font-size: 13px; color: var(--muted); margin-left: 6px; }
-.specs { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; border-top: 1px solid var(--line); }
-.specs div { padding: 11px 0 0; border-left: 1px solid var(--line); padding-left: 12px; min-width: 0; }
+.specs { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 14px; border-top: 1px solid var(--line); }
+.specs div { padding: 11px 0 0; border-left: 1px solid var(--line); padding-left: 8px; min-width: 0; }
 .specs div:first-child { border-left: 0; padding-left: 0; }
 .specs b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .specs span { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
@@ -663,6 +663,7 @@ function card(L) {
         spec(W.facing ? ({ north: 'N', northeast: 'NE', east: 'E', southeast: 'SE', south: 'S', southwest: 'SW', west: 'W', northwest: 'NW' }[W.facing] || cap(W.facing)) : '—', 'Faces') +
         spec(L.torMin != null ? hm(L.torMin) : '—', 'From home') +
         spec(ski ? ski.min + ' min' : '—', 'Skiing') +
+        spec(L.lakeMax && L.lakeMax.m != null ? L.lakeMax.m + ' m' : L.lakeMax && L.lakeMax.great ? 'Deep' : '—', 'Max depth') +
       '</div>' + catStrip(L) + noteLine(L) + '</div></button>';
 }
 function sorted(list) {
