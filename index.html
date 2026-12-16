@@ -162,6 +162,8 @@ textarea { width: 100%; min-height: 180px; padding: 14px; border: 1px solid var(
 .field label { font-weight: 600; }
 .field small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
 .field input { width: 100%; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); text-align: right; font-variant-numeric: tabular-nums; }
+.field.mode { grid-template-columns: 1fr 58px 112px; }
+.field.mode input { padding: 9px 6px; }
 .field select { width: 100%; padding: 9px 8px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); font-size: 16px; color: var(--ink); }
 .field .fixed { text-align: right; font-size: 13px; color: var(--muted); }
 
@@ -491,6 +493,7 @@ document.querySelector('header.top').insertAdjacentHTML('afterbegin', drawScene(
     <div class="field"><label for="lakeMaxDepthGoodM">Lake's deepest point, good<small>Metres or more, from the Fish ON-Line depth map</small></label><input id="lakeMaxDepthGoodM" type="number" step="1" inputmode="numeric"></div>
     <div class="field"><label for="lakeMaxDepthMinM">Lake's deepest point, no good<small>Under this many metres scores nothing</small></label><input id="lakeMaxDepthMinM" type="number" step="1" inputmode="numeric"></div>
     <h3 class="group">Each check: points, must-have or off</h3>
+    <p class="keepnote">The number is how many points a pass is worth (half for a partial match). Must-have and Off ignore the number.</p>
     <div id="modeList"></div>
     <div class="btns"><button class="btn" id="saveCrit" type="button">Save and re-check</button></div>
     <div class="msg" id="critMsg" role="status"></div>
@@ -585,15 +588,15 @@ var short$ = function (n) { return n >= 1e6 ? '$' + (Math.round(n / 1e4) / 100) 
 var hm = function (m) { return m >= 60 ? Math.floor(m / 60) + ' h ' + ('0' + (m % 60)).slice(-2) : m + ' min'; };
 var cap = function (s) { s = String(s || ''); return s ? s[0].toUpperCase() + s.slice(1) : s; };
 // Dad (Dec 15): each scored check can be Points (normal), Must-have (fails are ruled out) or Off.
-var MODE_CHECKS = [['expo', 'Faces south or west'], ['wet', 'No marsh or wetland next to the lot'], ['foundation', 'Foundation: poured concrete best'], ['watersupply', 'Drinking water: drilled well best'], ['heating', 'Heating: heat pump or propane forced air'], ['maxdepth', "Lake's deepest point (max depth)"],
-  ['beach', 'Sand beach'], ['flat', 'Flat ground, grass to the water'], ['lakedepth', 'Lake average depth 25 ft or more'], ['boat', 'Power boating and water sports'], ['canoe', 'Canoeing'], ['swim', 'Swimming'], ['hike', 'Hiking'],
-  ['ski', 'Downhill skiing, ideal distance'], ['skifav', 'Calabogie or Mount St. Louis nearby'], ['xc', 'Cross-country skiing'], ['ice', 'Ice climbing'],
-  ['town', 'Town with groceries'], ['charm', 'Picturesque or charming town'], ['townTrails', 'Trails or paths in town'], ['medical', 'Hospital'], ['road', 'Main road nearby'], ['quick', 'Under 3 hours from 132 Hudson Dr']];
+var MODE_CHECKS = [['expo', 'Faces south or west', 12], ['wet', 'No marsh or wetland next to the lot', 7], ['foundation', 'Foundation: poured concrete best', 4], ['watersupply', 'Drinking water: drilled well best', 4], ['heating', 'Heating: heat pump or propane forced air', 4], ['maxdepth', "Lake's deepest point (max depth)", 8],
+  ['beach', 'Sand beach', 8], ['flat', 'Flat ground, grass to the water', 8], ['lakedepth', 'Lake average depth 25 ft or more', 10], ['boat', 'Power boating and water sports', 5], ['canoe', 'Canoeing', 4], ['swim', 'Swimming', 5], ['hike', 'Hiking', 6],
+  ['ski', 'Downhill skiing, ideal distance', 13], ['skifav', 'Calabogie or Mount St. Louis nearby', 6], ['xc', 'Cross-country skiing', 6], ['ice', 'Ice climbing', 3],
+  ['town', 'Town with groceries', 5], ['charm', 'Picturesque or charming town', 2], ['townTrails', 'Trails or paths in town', 2], ['medical', 'Hospital', 3], ['road', 'Main road nearby', 5], ['quick', 'Under 3 hours from 132 Hudson Dr', 3]];
 function renderModes() {
   var md = (DATA.criteria && DATA.criteria.modes) || {};
   $('modeList').innerHTML = MODE_CHECKS.map(function (m) {
-    var v = md[m[0]] || 'score';
-    return '<div class="field"><label for="mode_' + m[0] + '">' + esc(m[1]) + '</label><select id="mode_' + m[0] + '">' +
+    var v = md[m[0]] || 'score', wt = ((DATA.criteria || {}).weights || {})[m[0]];
+    return '<div class="field mode"><label for="mode_' + m[0] + '">' + esc(m[1]) + '</label><input id="wt_' + m[0] + '" type="number" min="0" max="50" step="1" inputmode="numeric" aria-label="Points for ' + esc(m[1]) + '" value="' + (wt != null ? wt : m[2]) + '"><select id="mode_' + m[0] + '">' +
       [['score', 'Points'], ['must', 'Must-have'], ['off', 'Off']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
   }).join('');
 }
@@ -877,6 +880,7 @@ $('clearBtn').onclick = function () { $('pasteBox').value = ''; $('addMsg').text
 $('saveCrit').onclick = function () {
   var c = {}; CRIT.forEach(function (k) { if ($(k)) c[k] = $(k).value; });
   c.modes = {}; MODE_CHECKS.forEach(function (m) { var e = $('mode_' + m[0]); if (e && e.value !== 'score') c.modes[m[0]] = e.value; });
+  c.weights = {}; MODE_CHECKS.forEach(function (m) { var e = $('wt_' + m[0]); if (e && e.value !== '' && Number(e.value) !== m[2]) c.weights[m[0]] = Number(e.value); });
   $('critMsg').textContent = 'Saving and re-checking every listing.';
   google.script.run.withSuccessHandler(function (d) { DATA = d; render(); $('critMsg').textContent = 'Saved. Every listing has been re-checked.'; })
     .withFailureHandler(function (err) { $('critMsg').textContent = err.message; }).saveCriteria(c);
