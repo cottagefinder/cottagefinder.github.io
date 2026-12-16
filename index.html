@@ -585,8 +585,8 @@ var short$ = function (n) { return n >= 1e6 ? '$' + (Math.round(n / 1e4) / 100) 
 var hm = function (m) { return m >= 60 ? Math.floor(m / 60) + ' h ' + ('0' + (m % 60)).slice(-2) : m + ' min'; };
 var cap = function (s) { s = String(s || ''); return s ? s[0].toUpperCase() + s.slice(1) : s; };
 // Dad (Dec 15): each scored check can be Points (normal), Must-have (fails are ruled out) or Off.
-var MODE_CHECKS = [['expo', 'Faces south or west'], ['wet', 'No marsh or wetland next to the lot'], ['foundation', 'Foundation: poured concrete best'], ['watersupply', 'Drinking water: drilled well best'], ['heating', 'Heating: heat pump or propane forced air'],
-  ['beach', 'Sand beach'], ['flat', 'Flat ground, grass to the water'], ['maxdepth', "Lake's deepest point"], ['lakedepth', 'Lake average depth 25 ft or more'], ['boat', 'Power boating and water sports'], ['canoe', 'Canoeing'], ['swim', 'Swimming'], ['hike', 'Hiking'],
+var MODE_CHECKS = [['expo', 'Faces south or west'], ['wet', 'No marsh or wetland next to the lot'], ['foundation', 'Foundation: poured concrete best'], ['watersupply', 'Drinking water: drilled well best'], ['heating', 'Heating: heat pump or propane forced air'], ['maxdepth', "Lake's deepest point (max depth)"],
+  ['beach', 'Sand beach'], ['flat', 'Flat ground, grass to the water'], ['lakedepth', 'Lake average depth 25 ft or more'], ['boat', 'Power boating and water sports'], ['canoe', 'Canoeing'], ['swim', 'Swimming'], ['hike', 'Hiking'],
   ['ski', 'Downhill skiing, ideal distance'], ['skifav', 'Calabogie or Mount St. Louis nearby'], ['xc', 'Cross-country skiing'], ['ice', 'Ice climbing'],
   ['town', 'Town with groceries'], ['charm', 'Picturesque or charming town'], ['townTrails', 'Trails or paths in town'], ['medical', 'Hospital'], ['road', 'Main road nearby'], ['quick', 'Under 3 hours from 132 Hudson Dr']];
 function renderModes() {
