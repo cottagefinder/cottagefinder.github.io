@@ -164,6 +164,10 @@ textarea { width: 100%; min-height: 180px; padding: 14px; border: 1px solid var(
 .field input { width: 100%; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); text-align: right; font-variant-numeric: tabular-nums; }
 .field.mode { grid-template-columns: 1fr 58px 112px; }
 .field.mode input { padding: 9px 6px; }
+.field .param { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.field .param .pin { width: 72px; padding: 6px 8px; }
+#toTop { position: fixed; right: 16px; bottom: 20px; z-index: 20; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font-size: 22px; box-shadow: 0 4px 14px rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toTop.show { opacity: 1; pointer-events: auto; }
 .field select { width: 100%; padding: 9px 8px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); font-size: 16px; color: var(--ink); }
 .field .fixed { text-align: right; font-size: 13px; color: var(--muted); }
 
@@ -483,17 +487,9 @@ document.querySelector('header.top').insertAdjacentHTML('afterbegin', drawScene(
     <div class="field"><label for="maxPrice">Price<small>Maximum, in dollars</small></label><input id="maxPrice" type="number" step="25000" inputmode="numeric"></div>
     <div class="field"><label for="skiMaxMin">Downhill ski hill<small>Maximum minutes to the closest hill. Farther is ruled out</small></label><input id="skiMaxMin" type="number" step="5" inputmode="numeric"></div>
     <div class="field"><label>Waterfront, year-round road<small>Lake or river, maintained road, map location verified</small></label><span class="fixed">Always</span></div>
-    <h3 class="group">What raises the score</h3>
-    <div class="field"><label for="skiIdealMin">Downhill ski hill, ideal<small>Full points within this many minutes. Calabogie and Mount St. Louis earn a bonus</small></label><input id="skiIdealMin" type="number" step="5" inputmode="numeric"></div>
-    <div class="field"><label for="mainRoadKm">Main road within<small>Kilometres to a highway or regional road</small></label><input id="mainRoadKm" type="number" step="0.5" inputmode="decimal"></div>
-    <div class="field"><label for="townMaxMin">Town with groceries within<small>Minutes, any town with a grocery store</small></label><input id="townMaxMin" type="number" step="5" inputmode="numeric"></div>
-    <div class="field"><label for="hospitalMaxMin">Hospital within<small>Minutes</small></label><input id="hospitalMaxMin" type="number" step="5" inputmode="numeric"></div>
-    <div class="field"><label for="charmMaxMin">Picturesque or charming town within<small>Minutes</small></label><input id="charmMaxMin" type="number" step="5" inputmode="numeric"></div>
-    <div class="field"><label for="iceMaxMin">Ice climbing within<small>Minutes</small></label><input id="iceMaxMin" type="number" step="5" inputmode="numeric"></div>
-    <div class="field"><label for="lakeMaxDepthGoodM">Lake's deepest point, good<small>Metres or more, from the Fish ON-Line depth map</small></label><input id="lakeMaxDepthGoodM" type="number" step="1" inputmode="numeric"></div>
-    <div class="field"><label for="lakeMaxDepthMinM">Lake's deepest point, no good<small>Under this many metres scores nothing</small></label><input id="lakeMaxDepthMinM" type="number" step="1" inputmode="numeric"></div>
     <h3 class="group">Each check: points, must-have or off</h3>
-    <p class="keepnote">The number is how many points a pass is worth (half for a partial match). Must-have and Off ignore the number.</p>
+    <p class="keepnote">The number is how many points a pass is worth (half for a partial match). Must-have and Off ignore the number. Change the values under a check to set what counts as a pass.</p>
+    <p class="keepnote" id="ptsTotal" role="status"></p>
     <div id="modeList"></div>
     <div class="btns"><button class="btn" id="saveCrit" type="button">Save and re-check</button></div>
     <div class="msg" id="critMsg" role="status"></div>
@@ -588,19 +584,38 @@ var short$ = function (n) { return n >= 1e6 ? '$' + (Math.round(n / 1e4) / 100) 
 var hm = function (m) { return m >= 60 ? Math.floor(m / 60) + ' h ' + ('0' + (m % 60)).slice(-2) : m + ' min'; };
 var cap = function (s) { s = String(s || ''); return s ? s[0].toUpperCase() + s.slice(1) : s; };
 // Dad (Dec 15): each scored check can be Points (normal), Must-have (fails are ruled out) or Off.
+// Settings shown under each check: [criteria key, text before, text after, step].
+var PARAMS = { maxdepth: [['lakeMaxDepthGoodM', 'Full points at', 'm or deeper', 1], ['lakeMaxDepthMinM', 'No points under', 'm', 1]], lakedepth: [['lakeMeanMinFt', 'Pass at', 'ft or more', 1]],
+  ski: [['skiIdealMin', 'Full points within', 'min', 5]], ice: [['iceMaxMin', 'Within', 'min', 5]],
+  town: [['townMaxMin', 'Within', 'min', 5]], charm: [['charmMaxMin', 'Within', 'min', 5]], medical: [['hospitalMaxMin', 'Within', 'min', 5]], road: [['mainRoadKm', 'Within', 'km', 0.5]], quick: [['quickHrs', 'Under', 'hours', 0.5]] };
+// Dad (Dec 16): points for each foundation type.
+var FOUND_TYPES = [['poured', 'Poured concrete'], ['icf', 'ICF (insulated concrete)'], ['block', 'Concrete block'], ['stone', 'Stone'], ['wood', 'Wood, piers or posts'], ['other', 'Anything else']];
 var MODE_CHECKS = [['expo', 'Faces south or west', 12], ['wet', 'No marsh or wetland next to the lot', 7], ['foundation', 'Foundation: poured concrete best', 4], ['watersupply', 'Drinking water: drilled well best', 4], ['heating', 'Heating: heat pump or propane forced air', 4], ['maxdepth', "Lake's deepest point (max depth)", 8],
-  ['beach', 'Sand beach', 8], ['flat', 'Flat ground, grass to the water', 8], ['lakedepth', 'Lake average depth 25 ft or more', 10], ['boat', 'Power boating and water sports', 5], ['canoe', 'Canoeing', 4], ['swim', 'Swimming', 5], ['hike', 'Hiking', 6],
-  ['ski', 'Downhill skiing, ideal distance', 13], ['skifav', 'Calabogie or Mount St. Louis nearby', 6], ['xc', 'Cross-country skiing', 6], ['ice', 'Ice climbing', 3],
-  ['town', 'Town with groceries', 5], ['charm', 'Picturesque or charming town', 2], ['townTrails', 'Trails or paths in town', 2], ['medical', 'Hospital', 3], ['road', 'Main road nearby', 5], ['quick', 'Under 3 hours from 132 Hudson Dr', 3]];
+  ['beach', 'Sand beach', 8], ['flat', 'Flat ground, grass to the water', 8], ['lakedepth', 'Lake average depth', 10], ['boat', 'Power boating and water sports', 5], ['canoe', 'Canoeing', 4], ['swim', 'Swimming', 5], ['hike', 'Hiking', 6],
+  ['ski', 'Downhill skiing close by', 13], ['skifav', 'Calabogie or Mount St. Louis nearby', 6], ['xc', 'Cross-country skiing', 6], ['ice', 'Ice climbing', 3],
+  ['town', 'Town with groceries', 5], ['charm', 'Picturesque or charming town', 2], ['townTrails', 'Trails or paths in town', 2], ['medical', 'Hospital', 3], ['road', 'Main road nearby', 5], ['quick', 'Short drive from 132 Hudson Dr', 3]];
 function renderModes() {
-  var md = (DATA.criteria && DATA.criteria.modes) || {};
+  var cr = DATA.criteria || {}, md = cr.modes || {}, fp = cr.foundPts || {};
+  var num = function (id, v, step, label) { return '<input class="pin" id="' + id + '" type="number" min="0" step="' + step + '" inputmode="decimal" aria-label="' + esc(label) + '" value="' + (v != null ? v : '') + '">'; };
   $('modeList').innerHTML = MODE_CHECKS.map(function (m) {
-    var v = md[m[0]] || 'score', wt = ((DATA.criteria || {}).weights || {})[m[0]];
-    return '<div class="field mode"><label for="mode_' + m[0] + '">' + esc(m[1]) + '</label><input id="wt_' + m[0] + '" type="number" min="0" max="50" step="1" inputmode="numeric" aria-label="Points for ' + esc(m[1]) + '" value="' + (wt != null ? wt : m[2]) + '"><select id="mode_' + m[0] + '">' +
+    var v = md[m[0]] || 'score', wt = (cr.weights || {})[m[0]], isF = m[0] === 'foundation';
+    var sub = (PARAMS[m[0]] || []).map(function (q) { return '<small class="param">' + q[1] + ' ' + num(q[0], cr[q[0]], q[3], m[1] + ': ' + q[1] + ' ' + q[2]) + ' ' + q[2] + '</small>'; }).join('');
+    if (isF) sub = '<small>Points for each type. The top one is the most this check can give.</small>' + FOUND_TYPES.map(function (f) { return '<small class="param">' + f[1] + ' ' + num('fp_' + f[0], fp[f[0]], 1, 'Points for ' + f[1]) + ' points</small>'; }).join('');
+    return '<div class="field mode"><div><label for="mode_' + m[0] + '">' + esc(m[1]) + '</label>' + sub + '</div>' +
+      (isF ? '<span class="fixed" id="wt_foundation"></span>' : '<input id="wt_' + m[0] + '" type="number" min="0" max="50" step="1" inputmode="numeric" aria-label="Points for ' + esc(m[1]) + '" value="' + (wt != null ? wt : m[2]) + '">') + '<select id="mode_' + m[0] + '">' +
       [['score', 'Points'], ['must', 'Must-have'], ['off', 'Off']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>';
   }).join('');
+  ptsTotal();
 }
-var CRIT = ['minFront', 'minDepth', 'maxTorontoHrs', 'maxPrice', 'skiMaxMin', 'skiIdealMin', 'mainRoadKm', 'townMaxMin', 'hospitalMaxMin', 'charmMaxMin', 'iceMaxMin', 'lakeMaxDepthGoodM', 'lakeMaxDepthMinM'];
+function foundMax() { return Math.max.apply(null, FOUND_TYPES.map(function (f) { return Number($('fp_' + f[0]).value) || 0; })); }
+function ptsTotal() {
+  $('wt_foundation').textContent = foundMax() + ' max';
+  var t = MODE_CHECKS.reduce(function (n, m) { return $('mode_' + m[0]).value !== 'score' ? n : n + (m[0] === 'foundation' ? foundMax() : Number($('wt_' + m[0]).value) || 0); }, 0);
+  $('ptsTotal').innerHTML = '<b>Most points a listing can score: ' + t + '</b> (every check on Points, fully passed).';
+}
+$('modeList').addEventListener('input', ptsTotal);
+$('modeList').addEventListener('change', ptsTotal);
+var CRIT = ['minFront', 'minDepth', 'maxTorontoHrs', 'maxPrice', 'skiMaxMin', 'skiIdealMin', 'mainRoadKm', 'townMaxMin', 'hospitalMaxMin', 'charmMaxMin', 'iceMaxMin', 'lakeMaxDepthGoodM', 'lakeMaxDepthMinM', 'lakeMeanMinFt', 'quickHrs'];
 var SVG = function (p, w) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.7) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; };
 var ICON = {
   listing: SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10.5" r="1.8"/><path d="m21 16.5-5-5-9 7.5"/>'),
@@ -719,8 +734,8 @@ function render() {
   var empty = { top: ['No contenders yet', 'New listings appear here within ten minutes of an alert reaching the inbox.'], ok: ['Nothing fully confirmed yet', 'Contenders still waiting on a detail are under Contenders.'], fail: ['Nothing ruled out', 'Listings that miss a must-have land here.'] }[FILTER];
   $('cards').innerHTML = items.length ? items.map(card).join('') : '<div class="empty"><b>' + empty[0] + '</b>' + empty[1] + '</div>';
   $('when').textContent = 'New alerts are checked every 10 minutes' + (DATA.lastCheck ? ', most recently ' + new Date(DATA.lastCheck).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '.');
-  CRIT.forEach(function (k) { if ($(k)) $(k).value = DATA.criteria[k]; });
   renderModes();
+  CRIT.forEach(function (k) { if ($(k)) $(k).value = DATA.criteria[k]; });
   loadThumbs(items.map(function (x) { return x.key; }));
 }
 function loadThumbs(keys) {
@@ -880,11 +895,22 @@ $('clearBtn').onclick = function () { $('pasteBox').value = ''; $('addMsg').text
 $('saveCrit').onclick = function () {
   var c = {}; CRIT.forEach(function (k) { if ($(k)) c[k] = $(k).value; });
   c.modes = {}; MODE_CHECKS.forEach(function (m) { var e = $('mode_' + m[0]); if (e && e.value !== 'score') c.modes[m[0]] = e.value; });
-  c.weights = {}; MODE_CHECKS.forEach(function (m) { var e = $('wt_' + m[0]); if (e && e.value !== '' && Number(e.value) !== m[2]) c.weights[m[0]] = Number(e.value); });
+  c.foundPts = {}; FOUND_TYPES.forEach(function (f) { c.foundPts[f[0]] = Number($('fp_' + f[0]).value) || 0; });
+  c.weights = {}; MODE_CHECKS.forEach(function (m) { var e = $('wt_' + m[0]); if (m[0] === 'foundation') return; if (e && e.value !== '' && Number(e.value) !== m[2]) c.weights[m[0]] = Number(e.value); });
   $('critMsg').textContent = 'Saving and re-checking every listing.';
   google.script.run.withSuccessHandler(function (d) { DATA = d; render(); $('critMsg').textContent = 'Saved. Every listing has been re-checked.'; })
     .withFailureHandler(function (err) { $('critMsg').textContent = err.message; }).saveCriteria(c);
 };
+// Patrick (Dec 16): back-to-top button for the page and the listing sheet.
+(function () {
+  var b = document.createElement('button'); b.id = 'toTop'; b.type = 'button'; b.setAttribute('aria-label', 'Back to top'); b.textContent = '\u2191';
+  document.body.appendChild(b);
+  var sh = $('sheet'), open = function () { return sh && sh.classList.contains('open'); };
+  var upd = function () { b.classList.toggle('show', open() ? sh.scrollTop > 500 : window.scrollY > 500); };
+  window.addEventListener('scroll', upd, { passive: true }); if (sh) sh.addEventListener('scroll', upd, { passive: true });
+  setInterval(upd, 800);
+  b.onclick = function () { if (open()) sh.scrollTo({ top: 0, behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); };
+})();
 boot();
 </script>
 </body>
