@@ -723,7 +723,7 @@ function openReport(key) {
   var W = L.waterInfo || {}, ski = L.hills && L.hills[0];
   var q = encodeURIComponent(((L.address || '') + ' ' + (L.town || '') + ' Ontario').trim());
   var dig = encodeURIComponent(('"' + (L.address || '') + '" ' + (L.town || '') + ' ' + (L.mls || '') + ' lot size frontage').trim());
-  var mapUrl = L.lat ? 'https://www.google.com/maps/@?api=1&map_action=map&center=' + L.lat + ',' + L.lng + '&zoom=18&basemap=satellite' : 'https://www.google.com/maps/search/?api=1&query=' + q;
+  var mapUrl = L.lat ? 'https://www.google.com/maps/place/' + L.lat + ',' + L.lng + '/@' + L.lat + ',' + L.lng + ',250m/data=!3m1!1e3' : 'https://www.google.com/maps/search/?api=1&query=' + q;
   var dirUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + (L.lat ? L.lat + ',' + L.lng : q);
   var unk = (L.checks || []).filter(function (c) { return c.kind === 'must' && c.status === 'unk'; }).map(function (c) { return c.name.toLowerCase(); });
   var fails = (L.checks || []).filter(function (c) { return c.kind === 'must' && c.status === 'fail'; }).map(function (c) { return c.name.toLowerCase() + ' (' + c.detail + ')'; });
