@@ -909,7 +909,10 @@ $('saveCrit').onclick = function () {
   var upd = function () { b.classList.toggle('show', open() ? sh.scrollTop > 500 : window.scrollY > 500); };
   window.addEventListener('scroll', upd, { passive: true }); if (sh) sh.addEventListener('scroll', upd, { passive: true });
   setInterval(upd, 800);
-  b.onclick = function () { if (open()) sh.scrollTo({ top: 0, behavior: 'smooth' }); else window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  b.onclick = function () {
+    var el = open() ? sh : window; el.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(function () { el.scrollTo(0, 0); }, 900); // fallback where smooth scrolling doesn't run
+  };
 })();
 boot();
 </script>
